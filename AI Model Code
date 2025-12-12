@@ -1,0 +1,118 @@
+#------------------ Importing Libraries ------------
+import time
+import cv2
+import numpy as np
+import RPi.GPIO as GPIO
+from ultralytics import YOLO
+import psutil  # For CPU and memory usage
+import os
+import threading
+
+# -------------------- GPIO Setup --------------------
+GPIO.setmode(GPIO.BCM)
+GPIO.setwarnings(False)
+
+BUTTON_PIN = 22 # button variable 
+STAIR_LED = 17 # stair led variable
+HANDRAIL_LED = 27 # handrail led variable
+
+def speak(text):
+    """Play text-to-speech using espeak without blocking."""
+    def _play():
+        os.system(f'espeak -a 200 "{text}" --stdout | aplay')
+    threading.Thread(target=_play, daemon=True).start()
+
+try:
+    GPIO.cleanup() # resetting GPIO
+    GPIO.setmode(GPIO.BCM) # standard command for GPIO
+    GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP) # setup for the button, expecting an input
+    GPIO.setup(STAIR_LED, GPIO.OUT) # setup for stair led, led is an output
+    GPIO.setup(HANDRAIL_LED, GPIO.OUT) # setup for handrail led, led is an output
+
+    # both led's start off low 
+    GPIO.output(STAIR_LED, GPIO.LOW)
+    GPIO.output(HANDRAIL_LED, GPIO.LOW)
+
+    # -------------------- Load YOLO Model --------------------
+    model = YOLO("my_model_ncnn_model") # the yolov5n model that I trained
+    labels = model.names
+    print("Model class names:", labels)
+
+    # -------------------- USB Camera Setup --------------------
+    cap = cv2.VideoCapture(0)  # USB camera device 0
+    if not cap.isOpened():
+        raise IOError("Cannot open USB camera")
+
+    print("Waiting for button press...")
+
+    # -------------------- Button Latency Measurement --------------------
+    button_start_time = time.time()  # mark the start of waiting
+    while GPIO.input(BUTTON_PIN):
+        time.sleep(0.01)
+    button_latency = time.time() - button_start_time  # time it took until button was pressed
+    print(f"Button latency: {button_latency:.4f} seconds")
+    speak("Button pressed, capturing image")
+
+    print("Button pressed. Capturing image...")
+
+    # -------------------- Capture Image --------------------
+    ret, frame = cap.read()
+    if not ret:
+        raise IOError("Failed to capture frame from USB camera")
+
+    # -------------------- Run YOLO Inference --------------------
+    ai_start_time = time.time()  # start measuring inference time
+    results = model.predict(source=frame, save=False, stream=False)[0]
+    ai_latency = time.time() - ai_start_time  # total model inference time
+    print(f"AI model latency: {ai_latency:.4f} seconds")
+    speak(f"Inference completed in {ai_latency:.2f} seconds")
+
+    # -------------------- CPU & Memory Usage --------------------
+    cpu_percent = psutil.cpu_percent(interval=0.5)  # snapshot of CPU usage
+    mem_info = psutil.virtual_memory()  # snapshot of memory usage
+    print(f"CPU Usage: {cpu_percent:.1f}%")
+    print(f"Memory Usage: {mem_info.percent:.1f}% ({mem_info.used / (1024**2):.1f} MB used)")
+
+    for box in results.boxes:
+        cls_id = int(box.cls[0])
+        label = labels.get(cls_id, "unknown")
+        conf = float(box.conf[0])
+        x1, y1, x2, y2 = map(int, box.xyxy[0])
+        print(f"Detected: {label} ({conf:.2f})")
+
+        # Draw bounding box and label
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        cv2.putText(frame, f"{label} {conf:.2f}", (x1, y1 - 10),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+
+        # -------------------- LED + Side Logic --------------------
+        if label == "stairs":
+            GPIO.output(STAIR_LED, GPIO.HIGH)
+
+        elif label == "handrail":
+            GPIO.output(HANDRAIL_LED, GPIO.HIGH)
+
+            # Determine side of the screen
+            frame_center_x = frame.shape[1] // 2
+            box_center_x = (x1 + x2) // 2
+
+            if box_center_x < frame_center_x:
+                print("Handrail detected on the LEFT")
+            else:
+                print("Handrail detected on the RIGHT")
+
+    # -------------------- Display Image Until Closed --------------------
+    cv2.imshow("Detection Result", frame)
+    cv2.waitKey(0)  # Wait forever until window is closed manually
+    cv2.destroyAllWindows()
+
+finally:
+    print("Cleaning up GPIO and camera...")
+    GPIO.output(STAIR_LED, GPIO.LOW)
+    GPIO.output(HANDRAIL_LED, GPIO.LOW)
+    GPIO.cleanup()
+
+    cap.release()  # Release USB camera
+    print("Done.")
+
+

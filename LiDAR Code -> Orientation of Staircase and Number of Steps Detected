@@ -1,0 +1,260 @@
+# ----------------------------------------Credit------------------------------
+# Uses RPLidar library by Roboticia (MIT License)
+# https://github.com/Roboticia/RPLidar
+# © 2017 Roboticia
+
+#----------------------------------------Importing Libraries------------------------------
+from rplidar import RPLidar, RPLidarException
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.cluster import DBSCAN
+from scipy.stats import linregress
+import os
+import threading
+import time
+import RPi.GPIO as GPIO
+import psutil   # For CPU and memory usage
+
+#----------------------------------------GPIO Setup------------------------------
+BUTTON_PIN = 22
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+
+#----------------------------------------LiDAR Setup------------------------------
+lidarPort = '/dev/ttyUSB0'
+minDistanceReading = 100
+maxDistanceReading = 2500
+maxPoints = 1500
+
+#-------------------------------------------DBSCAN Parameters---------------------
+eps = 80
+min_samples = 1
+min_cluster_size = 1
+max_cluster_size = 150
+
+#----------------------------------------Settings for Audio-----------------------
+speakTime = 5
+last_speak_time = time.time()
+
+# Mode switching (not affected by button for CPU/mem output)
+mode = 0
+last_button_state = GPIO.input(BUTTON_PIN)
+last_button_time = time.time()
+debounce_time = 0.3
+
+button_triggered = False  # Track if button action executed
+button_press_time = None  # Track the exact button press time for latency
+
+# ----------------------------------------Button check for single press output----------------
+def button_check():
+    global last_button_state, last_button_time, button_triggered, button_press_time
+    current_state = GPIO.input(BUTTON_PIN)
+    now = time.time()
+
+    # Detect falling edge (button pressed)
+    if current_state == GPIO.LOW and last_button_state == GPIO.HIGH:
+        if now - last_button_time > debounce_time and not button_triggered:
+            button_press_time = now  # Record the exact press time
+            button_triggered = True
+            last_button_time = now
+
+    # Reset flag when button released
+    if current_state == GPIO.HIGH:
+        button_triggered = False
+
+    last_button_state = current_state
+
+# Function for speaker
+def speak(text):
+    def _play():
+        os.system(f'espeak -a 200 "{text}" --stdout | aplay')
+    threading.Thread(target=_play, daemon=True).start()
+
+# Converts polar to cartesian coordinates
+def polar_to_cartesian(angle_deg, distance_mm):
+    angle_rad = np.radians(angle_deg)
+    x = distance_mm * np.cos(angle_rad)
+    y = distance_mm * np.sin(angle_rad)
+    return x, y
+
+# Makes sure the LiDAR functions just fine 
+def safe_get_health(lidar):
+    try:
+        data = lidar.get_health()
+        if isinstance(data, (tuple, list)) and len(data) >= 2:
+            return data[:2]
+        return None, None
+    except Exception as e:
+        print(f"[Health check failed]: {e}")
+        return None, None
+
+# Beginning of main function 
+def run():
+    global last_speak_time, mode, button_press_time
+    # LiDAR initialization with retry in case it has trouble starting up 
+    while True:
+        try:
+            lidar = RPLidar(lidarPort)
+            lidar.stop()
+            lidar.stop_motor()
+            lidar.clean_input()
+            lidar.start_motor()
+            scan_iter = lidar.iter_scans()
+            break
+        except RPLidarException as e:
+            print(f"[Init error]: {e}, retrying in 2 sec...")
+            try:
+                lidar.stop()
+                lidar.disconnect()
+            except:
+                pass
+            time.sleep(2)
+
+    print("Starting LiDAR scan...")
+
+    # Start the plot
+    plt.ion()
+    fig, ax = plt.subplots()
+    scatter_all, = ax.plot([], [], '.', color='gray', markersize=2, label='All Points')
+    scatter_filtered, = ax.plot([], [], 'o', color='red', markersize=3, label='Filtered Clusters')
+    regression_line, = ax.plot([], [], 'b-', linewidth=2, label='Regression Line')
+    slope_text = ax.text(0.02, 0.95, '', transform=ax.transAxes, fontsize=12,
+                         verticalalignment='top', bbox=dict(facecolor='white', alpha=0.7))
+    cluster_text = ax.text(0.02, 0.85, '', transform=ax.transAxes, fontsize=12,
+                           verticalalignment='top', bbox=dict(facecolor='white', alpha=0.7))
+    ax.set_xlabel("X (mm)")
+    ax.set_ylabel("Y (mm)")
+    ax.set_title("Live LiDAR Scan Graph")
+    ax.legend()
+
+    slope_history = []
+
+    try:
+        while plt.fignum_exists(fig.number):
+            button_check()  # Check for button press
+
+            x_vals, y_vals = [], []
+            try:
+                scan = next(scan_iter)
+            except (StopIteration, RPLidarException) as e:
+                print(f"[Scan error]: {e}, restarting iterator...")
+                lidar.clean_input()
+                safe_get_health(lidar)
+                scan_iter = lidar.iter_scans()
+                continue
+
+            # If button was pressed, measure latency now
+            if button_press_time is not None:
+                latency = time.time() - button_press_time
+                cpu_usage = psutil.cpu_percent()
+                mem_usage = psutil.virtual_memory().percent
+                print(f"[Button Pressed] CPU Usage: {cpu_usage}% | Memory Usage: {mem_usage}%")
+                print(f"[Button to LiDAR Scan Latency]: {latency:.4f} seconds")
+                button_press_time = None  # Reset after measuring
+
+            # Convert polar to cartesian
+            for data in scan:
+                if len(data) >= 3:
+                    quality, angle, distance = data[:3]
+                elif len(data) == 2:
+                    angle, distance = data
+                    quality = 0
+                else:
+                    continue
+
+                if minDistanceReading <= distance <= maxDistanceReading:
+                    x, y = polar_to_cartesian(angle, distance)
+                    if x > 0 and y > -1500 and y < 0:
+                        x_vals.append(x)
+                        y_vals.append(y)
+
+            if len(x_vals) > maxPoints:
+                x_vals = x_vals[-maxPoints:]
+                y_vals = y_vals[-maxPoints:]
+
+            # DBSCAN clustering
+            points = np.column_stack((x_vals, y_vals))
+            filtered_points = np.empty((0, 2))
+            current_label = "Unclear"
+            slope = None
+            intercept = None
+            cluster_count = 0
+
+            if len(points) > 0:
+                clustering = DBSCAN(eps=eps, min_samples=min_samples).fit(points)
+                labels = clustering.labels_
+                cluster_count = len(set(labels)) - (1 if -1 in labels else 0)
+
+                for cluster_id in set(labels):
+                    if cluster_id == -1:
+                        continue
+                    cluster_indices = np.where(labels == cluster_id)[0]
+                    if min_cluster_size <= len(cluster_indices) <= max_cluster_size:
+                        cluster_pts = points[cluster_indices]
+                        filtered_points = np.vstack((filtered_points, cluster_pts))
+
+                # Linear regression for slope
+                if len(filtered_points) >= 2:
+                    x_all = filtered_points[:, 0]
+                    y_all = filtered_points[:, 1]
+                    result = linregress(x_all, y_all)
+                    slope_val = result.slope
+                    intercept_val = result.intercept
+                    slope_history.append(slope_val)
+                    if len(slope_history) > 5:
+                        slope_history.pop(0)
+                    slope = sum(slope_history) / len(slope_history)
+                    intercept = intercept_val
+
+                    if slope > 0.5:
+                        current_label = "Ascending"
+                    elif slope < -0.5:
+                        current_label = "Descending"
+                    else:
+                        current_label = "Can't tell"
+
+            # Update plot text
+            if slope is not None and current_label != "Unclear":
+                slope_text.set_text(f"Slope: {slope:.3f}\nStairs: {current_label}")
+            else:
+                slope_text.set_text("Slope: N/A\nStairs: Unclear")
+
+            cluster_text.set_text(f"Clusters detected: {cluster_count}")
+
+            # Regression line update
+            if slope is not None and len(filtered_points) > 0:
+                x_vals_line = np.linspace(min(filtered_points[:, 0]), max(filtered_points[:, 0]), 100)
+                y_vals_line = slope * x_vals_line + intercept
+                regression_line.set_xdata(x_vals_line)
+                regression_line.set_ydata(y_vals_line)
+            else:
+                regression_line.set_xdata([])
+                regression_line.set_ydata([])
+
+            # Scatter update
+            scatter_all.set_xdata(x_vals)
+            scatter_all.set_ydata(y_vals)
+            if len(filtered_points) > 0:
+                scatter_filtered.set_xdata(filtered_points[:, 0])
+                scatter_filtered.set_ydata(filtered_points[:, 1])
+            else:
+                scatter_filtered.set_xdata([])
+                scatter_filtered.set_ydata([])
+
+            ax.relim()
+            ax.autoscale_view()
+            plt.draw()
+            plt.pause(0.01)
+
+    except KeyboardInterrupt:
+        print("Stopping scan...")
+    finally:
+        lidar.stop()
+        lidar.disconnect()
+        GPIO.cleanup()
+        print("LiDAR disconnected. GPIO cleaned up.")
+
+if __name__ == '__main__':
+    run()
+
+

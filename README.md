@@ -1,6 +1,6 @@
 # Assistive Smart Cane for Staircase Detection and Safe Navigation
-[<!-- Hero image: drag a photo of the full cane into the GitHub editor and paste the generated <img> tag here -->
-<!-- <img width="900" alt="Smart cane prototype" src="IMAGE_URL" /> -->](https://d2z0o16i8xm8ak.cloudfront.net/web/direct-files/fd9d6536d133c7705a968aa83c91776e/ec940306-b314-4236-b4be-f6a47b1c3319/5bbb6b232c044b8b98355b95fa37b35c.jpg?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9kMnowbzE2aTh4bThhay5jbG91ZGZyb250Lm5ldC93ZWIvZGlyZWN0LWZpbGVzL2ZkOWQ2NTM2ZDEzM2M3NzA1YTk2OGFhODNjOTE3NzZlL2VjOTQwMzA2LWIzMTQtNDIzNi1iNGJlLWY2YTQ3YjFjMzMxOS81YmJiNmIyMzJjMDQ0YjhiOTgzNTViOTVmYTM3YjM1Yy5qcGc~KiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODQxNDE2MX19fV19&Signature=gp8BGykWrbuxMrZ7yTCfVUrgkLVaxHE4T~1SUPRb~nnrVZsJfVyXaaprYYGM-0PYCcc7w6l6SogTcCHZB0PBfGPBlfvSDkZS7qO8ZVnoVU6AT4fST8pIOCFYRc7OvbMqQ-~1ElT2tgH78gWHn9~4Y3V3Ydj4vda5cFCIuC4e7WmoZHIcAZ7Ne0a7MUg1nczs10Y1oo8veBnj0UmnT09kKpTswKkimGXbmC32q09rnCKyh3en9fpKtFCDQY3ues3EwDGW5bnGUCr1hd54-x9wRDCwXXzcRDE4bU9PfL9Oa8Lve3LuusUzaKJi2837JsdJz03SRoFx-oQE2RQsTgGb1w__&Key-Pair-Id=K1BF7XGXAIMYNX)
+<img width="308" height="616" alt="image" src="https://github.com/user-attachments/assets/0624e8bc-dba6-40ad-91e5-a5d2edae3711" />
+
 
 # About
 This repo contains the code for a proof-of-concept smart cane that helps visually impaired users detect and navigate staircases. It combines a lightweight **YOLOv5n** vision model (stairs and handrails) with a **vertically mounted LiDAR** that classifies a staircase as ascending or descending and estimates the step count, all running on a **Raspberry Pi 4**.

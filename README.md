@@ -24,10 +24,12 @@ About 2.2 billion people worldwide have a vision impairment, according to the Wo
 | Component | Role |
 |---|---|
 | **Raspberry Pi 4** | Main computer. Runs both programs. |
-| **RPLiDAR A1** | Vertically mounted to scan the staircase profile. |
-| **USB camera** | Captures an image for stair and handrail detection. |
-| **Speaker** | Gives the user audio feedback. |
-| **Push button** | Triggers a capture or stops the program. |
+| **RPLiDAR A1** | Vertically mounted to scan the staircase profile (serial port `/dev/ttyUSB0`). |
+| **USB camera** | Captures an image for stair and handrail detection (device 0). |
+| **Speaker** | Plays audio prompts through `espeak` and `aplay`. |
+| **Push button** | Triggers a capture or measurement (GPIO 22, internal pull-up). |
+| **Stair LED** | Lights when a staircase is detected (GPIO 17). |
+| **Handrail LED** | Lights when a handrail is detected (GPIO 27). |
 | **15 W power supply** | Powers the Pi and peripherals. |
 | **3D-printed mounts, zip ties, wooden staff** | Attach everything to the cane. |
 
@@ -40,19 +42,22 @@ The two sub-methodologies run independently so each could be evaluated on its ow
 
 - The model was trained for 60 epochs on **469 manually labeled images** with a 90/10 train/validation split, using a public stairs dataset from Kaggle and the Ultralytics training pipeline from EdjeElectronics.
 - All five test staircases were excluded from the training data, so testing reflects real-world performance.
-- Handrail audio tells the user which side the handrail is on, so they know when they can grab something besides the cane.
+- When the button is pressed, the program captures one frame, runs the model, and prints each detection with its confidence. A stair detection lights the stair LED, and a handrail detection lights the handrail LED and reports whether the handrail is on the left or right half of the image.
+- The paper's design uses spoken alerts ("stairs detected ahead" and the handrail side) so a user can hear the result. In this repo's code, the speaker announces the button press and inference time, and the detection results are shown with the LEDs and printed output.
 
 ## 2. LiDAR program (DBSCAN + linear regression)
 <img width="620" height="737" alt="image" src="https://github.com/user-attachments/assets/790fd09c-e57a-4123-bc22-043c6d6c942c" />
 
 
-- DBSCAN groups the scan points into clusters, which removes background noise around the sensor.
-- A regression line through the clusters gives the slope. The sign of the slope tells ascending from descending.
-- The number of clusters is the estimated step count within the LiDAR's range.
+- Scan points between 100 mm and 2500 mm are converted to x/y coordinates, then DBSCAN (`eps` = 80 mm) groups them into clusters, which removes background noise around the sensor.
+- A regression line through the clustered points gives the slope, averaged over the last 5 scans. A slope above +0.5 is labeled ascending, below -0.5 is descending, and anything in between is "can't tell."
+- The number of clusters is the estimated step count within the LiDAR's range. The live plot shows the points, regression line, slope, label and cluster count. Pressing the button prints CPU use, memory use, and button-to-scan latency.
 - For the best scans, the cane is held at about **135 degrees** from the floor for upstairs and about **45 degrees** for downstairs.
 
-<!-- Upload Fig. 12 and Fig. 13 (raw scan vs. proposed program) here -->
-<!-- <img width="500" alt="Ascending LiDAR scan" src="IMAGE_URL" /> <img width="500" alt="Descending LiDAR scan" src="IMAGE_URL" /> -->
+<p align="center">
+  <img width="450" alt="Ascending staircase LiDAR scan with regression line and clusters" src="images/fig12_lidar_ascending.jpg" />
+  <img width="450" alt="Descending staircase LiDAR scan with regression line and clusters" src="images/fig13_lidar_descending.jpg" />
+</p>
 
 # Results
 Both programs were tested on **five indoor staircases**, with five upstairs and five downstairs captures each (50 captures per program).
@@ -60,6 +65,12 @@ Both programs were tested on **five indoor staircases**, with five upstairs and 
 ## Vision model
 <img width="768" height="597" alt="image" src="https://github.com/user-attachments/assets/62ebf85d-5bf0-4a40-891b-c53d38a5d20a" />
 
+<img width="500" alt="mAP50 score for the YOLOv5n model" src="images/fig8_map50.jpg" />
+
+<p align="left">
+  <img width="300" alt="Upstairs detection example" src="images/fig10_upstairs_detection.jpg" />
+  <img width="300" alt="Downstairs detection example" src="images/fig11_downstairs_detection.jpg" />
+</p>
 
 | Staircase | Upstairs stair confidence | Downstairs stair confidence |
 |---|---|---|
@@ -103,25 +114,33 @@ The vision latency includes the single-shot capture and the display step on the 
 
 | File | Description |
 |---|---|
-| `AI Model Code` | Runs YOLOv5n on a captured image and speaks the stair and handrail results. |
-| `LiDAR Code -> Orientation of Staircase and Number of Steps Detected` | Streams LiDAR data, clusters it with DBSCAN, fits a line, and reports orientation and step count. |
+| `AI Model Code` | Waits for the button, captures a frame, runs the YOLOv5n model, lights the stair and handrail LEDs, and prints detections, side of the handrail, latency, CPU and memory. |
+| `LiDAR Code -> Orientation of Staircase and Number of Steps Detected` | Streams LiDAR scans, clusters them with DBSCAN, fits a regression line, and shows orientation, slope and cluster count on a live plot. |
+| `images/` | Figures from the paper used in this README. |
 
 # How To Build and Run
-1. Set up a Raspberry Pi 4 with Python 3, a USB camera, a speaker, a push button, and an RPLiDAR A1.
-2. Install the dependencies:
+1. Set up a Raspberry Pi 4 with Python 3, a USB camera, a speaker, a push button (GPIO 22), two LEDs (GPIO 17 and 27), and an RPLiDAR A1 on `/dev/ttyUSB0`.
+2. Install the system packages for audio output:
 
 ```bash
-pip install ultralytics opencv-python numpy scikit-learn rplidar
+sudo apt install espeak alsa-utils
 ```
 
-3. Run the vision program or the LiDAR program on its own:
+3. Install the Python dependencies:
+
+```bash
+pip install ultralytics opencv-python numpy psutil rplidar matplotlib scikit-learn scipy RPi.GPIO
+```
+
+4. The vision program loads a trained model from a folder named `my_model_ncnn_model` (an NCNN export of the YOLOv5n weights) in the same directory. Train your own with the [EdjeElectronics pipeline](https://github.com/EdjeElectronics/Train-and-Deploy-YOLO-Models) and export it, or place the exported folder next to the script.
+5. Run the vision program or the LiDAR program on its own:
 
 ```bash
 python3 "AI Model Code"
 python3 "LiDAR Code -> Orientation of Staircase and Number of Steps Detected"
 ```
 
-Adjust the camera index, button GPIO pin, serial port for the LiDAR, and the model weights path to match your setup.
+If your wiring differs, change `BUTTON_PIN`, `STAIR_LED`, `HANDRAIL_LED` and `lidarPort` at the top of the scripts.
 
 # Design Information
 Here I want to document the design decisions and limitations behind the prototype.
@@ -146,4 +165,4 @@ Here I want to document the design decisions and limitations behind the prototyp
 - Test with visually impaired users.
 
 # Acknowledgments
-Developed at Manhattan University with Wafa Elmannai. Dataset: "Stairs" by Samuel Ayman (Kaggle). Training pipeline: EdjeElectronics, Train-and-Deploy-YOLO-Models. RPLiDAR library: Roboticia/RPLidar. Pi clamp mount: geri1403 on Thingiverse (CC BY-NC-SA 4.0).
+Developed at Manhattan University with Wafa Elmannai. Dataset: "Stairs" by Samuel Ayman (Kaggle). Training pipeline: EdjeElectronics, Train-and-Deploy-YOLO-Models. RPLiDAR library: Roboticia/RPLidar (MIT License). Pi clamp mount: geri1403 on Thingiverse (CC BY-NC-SA 4.0).

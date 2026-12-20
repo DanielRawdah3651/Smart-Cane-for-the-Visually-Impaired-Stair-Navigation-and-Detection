@@ -20,7 +20,6 @@ This work is an **accepted paper at the 2026 IEEE International Conference on E-
 About 2.2 billion people worldwide have a vision impairment, according to the World Health Organization. Most assistive navigation systems focus on horizontal obstacles, so changes in elevation such as stairs remain a real injury risk. RGB-D camera approaches can measure stairs, but they are computationally heavy for a lightweight embedded device like a cane. This project explores a cheaper alternative: a standard USB camera plus a single-plane LiDAR turned vertical.
 
 # Hardware
-<!-- <img width="800" alt="Hardware overview" src="IMAGE_URL" /> -->
 
 | Component | Role |
 |---|---|
@@ -36,31 +35,14 @@ About 2.2 billion people worldwide have a vision impairment, according to the Wo
 The two sub-methodologies run independently so each could be evaluated on its own.
 
 ## 1. Vision program (YOLOv5n)
-```mermaid
-flowchart LR
-    A[Camera ready] --> B[User presses button]
-    B --> C[Capture image]
-    C --> D[YOLOv5n inference]
-    D --> E{Stairs found?}
-    E -- Yes --> F["Audio: 'Stairs detected ahead'"]
-    D --> G{Handrail found?}
-    G -- Yes --> H["Audio: 'Handrail on the left/right'"]
-```
+<!-- Paste Fig. 4 (AI-model program flowchart) here: drag the image into the editor -->
 
 - The model was trained for 60 epochs on **469 manually labeled images** with a 90/10 train/validation split, using a public stairs dataset from Kaggle and the Ultralytics training pipeline from EdjeElectronics.
 - All five test staircases were excluded from the training data, so testing reflects real-world performance.
 - Handrail audio tells the user which side the handrail is on, so they know when they can grab something besides the cane.
 
 ## 2. LiDAR program (DBSCAN + linear regression)
-```mermaid
-flowchart LR
-    A[LiDAR streams scan] --> B[DBSCAN clustering removes noise]
-    B --> C[Linear regression through clusters]
-    C --> D{Slope sign}
-    D -- Positive --> E["Audio: 'Staircase is ascending'"]
-    D -- Negative --> F["Audio: 'Staircase is descending'"]
-    B --> G[Cluster count = step estimate]
-```
+<!-- Paste Fig. 5 (LiDAR program flowchart) here: drag the image into the editor -->
 
 - DBSCAN groups the scan points into clusters, which removes background noise around the sensor.
 - A regression line through the clusters gives the slope. The sign of the slope tells ascending from descending.

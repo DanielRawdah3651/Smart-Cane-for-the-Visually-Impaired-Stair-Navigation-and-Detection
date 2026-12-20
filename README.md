@@ -33,7 +33,6 @@ Both methods were evaluated independently on five indoor staircases.
 - [System Design](#system-design)
 - [Results](#results)
 - [Repository Contents](#repository-contents)
-- [Setup and Usage](#setup-and-usage)
 - [Design Notes](#design-notes)
 - [Limitations and Future Work](#limitations-and-future-work)
 - [Citation and Acknowledgments](#citation-and-acknowledgments)
@@ -162,30 +161,6 @@ Vision latency covers a single-shot capture and the display step, not continuous
 | `AI Model Code` | Waits for the button, captures a frame, runs YOLOv5n, drives the stair and handrail LEDs, and prints detections, handrail side, latency, CPU and memory |
 | `LiDAR Code -> Orientation of Staircase and Number of Steps Detected` | Streams LiDAR scans, clusters them with DBSCAN, fits a regression line, and plots orientation, slope and cluster count live |
 | `images/` | Figures from the paper used in this README |
-
-## Setup and Usage
-1. Assemble a Raspberry Pi 4 with Python 3, a USB camera, a speaker, a push button (GPIO 22), two LEDs (GPIO 17 and 27), and an RPLiDAR A1 on `/dev/ttyUSB0`.
-2. Install the system packages for audio output:
-
-```bash
-sudo apt install espeak alsa-utils
-```
-
-3. Install the Python dependencies:
-
-```bash
-pip install ultralytics opencv-python numpy psutil rplidar matplotlib scikit-learn scipy RPi.GPIO
-```
-
-4. The vision program loads a trained model from a folder named `my_model_ncnn_model`, an NCNN export of the YOLOv5n weights, located in the same directory. To produce one, train a model with the [EdjeElectronics pipeline](https://github.com/EdjeElectronics/Train-and-Deploy-YOLO-Models) and export it to NCNN.
-5. Run either program on its own:
-
-```bash
-python3 "AI Model Code"
-python3 "LiDAR Code -> Orientation of Staircase and Number of Steps Detected"
-```
-
-If the wiring differs, edit `BUTTON_PIN`, `STAIR_LED`, `HANDRAIL_LED` and `lidarPort` at the top of the scripts.
 
 ## Design Notes
 - **Vertical LiDAR.** A single-plane LiDAR normally scans horizontally for obstacles. Rotating it to scan vertically turns it into a staircase profile sensor: the slope and cluster count describe the staircase directly, without a depth camera.

@@ -35,14 +35,16 @@ About 2.2 billion people worldwide have a vision impairment, according to the Wo
 The two sub-methodologies run independently so each could be evaluated on its own.
 
 ## 1. Vision program (YOLOv5n)
-<!-- Paste Fig. 4 (AI-model program flowchart) here: drag the image into the editor -->
+<img width="633" height="762" alt="image" src="https://github.com/user-attachments/assets/fb1f1cfc-b918-4597-8a77-4a6d96713de9" />
+
 
 - The model was trained for 60 epochs on **469 manually labeled images** with a 90/10 train/validation split, using a public stairs dataset from Kaggle and the Ultralytics training pipeline from EdjeElectronics.
 - All five test staircases were excluded from the training data, so testing reflects real-world performance.
 - Handrail audio tells the user which side the handrail is on, so they know when they can grab something besides the cane.
 
 ## 2. LiDAR program (DBSCAN + linear regression)
-<!-- Paste Fig. 5 (LiDAR program flowchart) here: drag the image into the editor -->
+<img width="620" height="737" alt="image" src="https://github.com/user-attachments/assets/790fd09c-e57a-4123-bc22-043c6d6c942c" />
+
 
 - DBSCAN groups the scan points into clusters, which removes background noise around the sensor.
 - A regression line through the clusters gives the slope. The sign of the slope tells ascending from descending.
@@ -56,7 +58,8 @@ The two sub-methodologies run independently so each could be evaluated on its ow
 Both programs were tested on **five indoor staircases**, with five upstairs and five downstairs captures each (50 captures per program).
 
 ## Vision model
-<!-- Upload Fig. 8 (mAP50), Fig. 9 (confusion matrix), Fig. 10-11 (example detections) here -->
+<img width="768" height="597" alt="image" src="https://github.com/user-attachments/assets/62ebf85d-5bf0-4a40-891b-c53d38a5d20a" />
+
 
 | Staircase | Upstairs stair confidence | Downstairs stair confidence |
 |---|---|---|

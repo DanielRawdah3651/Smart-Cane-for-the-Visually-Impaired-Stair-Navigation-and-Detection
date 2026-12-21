@@ -32,24 +32,19 @@ Both methods were evaluated independently on five indoor staircases.
 - [Hardware](#hardware)
 - [System Design](#system-design)
 - [Results](#results)
-- [Repository Contents](#repository-contents)
 - [Design Notes](#design-notes)
 - [Limitations and Future Work](#limitations-and-future-work)
 - [Citation and Acknowledgments](#citation-and-acknowledgments)
 
 ## Hardware
-
-| Component | Role |
-|---|---|
-| Raspberry Pi 4 | Main computer; runs both programs |
-| RPLiDAR A1 | Vertically mounted to scan the staircase profile (`/dev/ttyUSB0`) |
-| USB camera | Captures an image for stair and handrail detection (device 0) |
-| Speaker | Audio prompts via `espeak` and `aplay` |
-| Push button | Triggers a capture or measurement (GPIO 22, internal pull-up) |
-| Stair LED | Indicates a detected staircase (GPIO 17) |
-| Handrail LED | Indicates a detected handrail (GPIO 27) |
-| 15 W power supply | Powers the Pi and peripherals |
-| 3D-printed mounts, zip ties, wooden staff | Attach all components to the cane |
+- Raspberry Pi 4
+- RPLiDAR A1
+- USB camera
+- Speaker
+- Push button
+- Stair LED and handrail LED
+- 15 W power supply
+- 3D-printed mounts, zip ties and a wooden staff
 
 ## System Design
 The two sub-methodologies run independently so that each can be evaluated on its own.
@@ -153,14 +148,6 @@ Each program was tested on five indoor staircases, with five upstairs and five d
 | Latency | 4.0567 s | 0.0153 s |
 
 Vision latency covers a single-shot capture and the display step, not continuous video.
-
-## Repository Contents
-
-| Path | Description |
-|---|---|
-| `AI Model Code` | Waits for the button, captures a frame, runs YOLOv5n, drives the stair and handrail LEDs, and prints detections, handrail side, latency, CPU and memory |
-| `LiDAR Code -> Orientation of Staircase and Number of Steps Detected` | Streams LiDAR scans, clusters them with DBSCAN, fits a regression line, and plots orientation, slope and cluster count live |
-| `images/` | Figures from the paper used in this README |
 
 ## Design Notes
 - **Vertical LiDAR.** A single-plane LiDAR normally scans horizontally for obstacles. Rotating it to scan vertically turns it into a staircase profile sensor: the slope and cluster count describe the staircase directly, without a depth camera.

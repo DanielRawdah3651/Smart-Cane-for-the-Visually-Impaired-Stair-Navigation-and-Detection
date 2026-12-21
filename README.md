@@ -1,13 +1,20 @@
-<h1 align="center">Assistive Smart Cane for Staircase Detection and Safe Navigation</h1>
+<h1 align="center">Development of an Assistive Smart-Cane for Staircase Detection and Safe Navigation Using Computer Vision and LiDAR Sensing</h1>
 
-<p align="center">
-  <img width="240" alt="Smart cane prototype" src="https://github.com/user-attachments/assets/0624e8bc-dba6-40ad-91e5-a5d2edae3711" />
-</p>
-
-<p align="center">
-  <b>Accepted at IEEE Healthcom 2026</b><br />
-  Daniel Rawdah and Wafa M. Elmannai · Manhattan University
-</p>
+<table align="center">
+  <tr>
+    <td align="center">
+      <img width="240" alt="Smart cane prototype" src="https://github.com/user-attachments/assets/0624e8bc-dba6-40ad-91e5-a5d2edae3711" />
+    </td>
+    <td align="center" valign="middle">
+      <b>Accepted at IEEE Healthcom 2026</b><br />
+      Daniel Rawdah and Wafa M. Elmannai · Manhattan University<br /><br />
+      <a href="Rawdah_SmartCane_AcceptedVersion_IEEE-Healthcom-2026.pdf">
+        <img alt="Read the paper (accepted version, PDF)" src="https://img.shields.io/badge/Paper-Accepted%20Version%20PDF-0A66C2?style=for-the-badge&logo=readthedocs&logoColor=white" />
+      </a><br />
+      <sub>© 2026 IEEE. Accepted version; the final version will appear in IEEE Xplore.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 

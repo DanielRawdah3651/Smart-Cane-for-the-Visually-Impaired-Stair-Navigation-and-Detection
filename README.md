@@ -6,6 +6,9 @@
       <img width="240" alt="Smart cane prototype" src="https://github.com/user-attachments/assets/0624e8bc-dba6-40ad-91e5-a5d2edae3711" />
     </td>
     <td align="center" valign="middle">
+      <a href="Rawdah_SmartCane_AcceptedVersion_IEEE-Healthcom-2026.pdf">
+        <img width="240" alt="Preview of the paper (first page)" src="images/paper_preview.png" />
+      </a><br /><br />
       <b>Accepted at IEEE Healthcom 2026</b><br />
       Daniel Rawdah and Wafa M. Elmannai · Manhattan University<br /><br />
       <a href="Rawdah_SmartCane_AcceptedVersion_IEEE-Healthcom-2026.pdf">

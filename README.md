@@ -27,16 +27,16 @@ This repository contains the code for a proof-of-concept smart cane that helps v
 About 2.2 billion people worldwide have a vision impairment, according to the World Health Organization. Most assistive navigation systems focus on horizontal obstacles, so changes in elevation remain a significant injury risk. RGB-D approaches can measure stairs but are computationally heavy for a cane-mounted embedded device. This project instead pairs a standard USB camera with a single-plane LiDAR rotated to scan vertically.
 
 ## Key Results
-Both methods were evaluated independently on five indoor staircases.
+The YOLOv5n mAP50 values come from the model's validation split (10% of the 469 labeled images). The LiDAR results, per-staircase detection confidences, and Raspberry Pi measurements come from separate tests on five indoor staircases.
 
-| Metric | Result |
-|---|---|
-| YOLOv5n mAP50, stairs | **0.933** |
-| YOLOv5n mAP50, handrails | 0.605 |
-| YOLOv5n mAP50, overall | 0.769 |
-| LiDAR orientation classification | Correct in every trial |
-| LiDAR step-count estimate | Within **±1 step** of the true count in every trial |
-| Latency (LiDAR vs. YOLO) | 0.0153 s vs. 4.0567 s |
+| Metric | Result | Evaluated on |
+|---|---|---|
+| YOLOv5n mAP50, stairs | **0.933** | Validation split |
+| YOLOv5n mAP50, handrails | 0.605 | Validation split |
+| YOLOv5n mAP50, overall | 0.769 | Validation split |
+| LiDAR orientation classification | Correct in every trial | Five test staircases |
+| LiDAR step-count estimate | Within **±1 step** of the true count in every trial | Five test staircases |
+| Latency (LiDAR vs. YOLO) | 0.0153 s vs. 4.0567 s | Raspberry Pi 4 |
 
 ## Contents
 - [Hardware](#hardware)
@@ -66,7 +66,7 @@ The two sub-methodologies run independently so that each can be evaluated on its
 </p>
 
 - The model was trained for 60 epochs on 469 manually labeled images with a 90/10 train/validation split, using a public Kaggle stairs dataset and the Ultralytics training pipeline from EdjeElectronics.
-- The five test staircases were excluded from the training data, so testing reflects real-world performance.
+- The five test staircases were excluded from the training data, so the staircase tests are independent of the training set.
 - When the button is pressed, the program captures one frame, runs the model, and prints each detection with its confidence. A stair detection lights the stair LED. A handrail detection lights the handrail LED and reports whether the handrail is in the left or right half of the image.
 - The paper's design delivers results as spoken alerts. In this repository's code, the speaker announces the button press and inference time, while detections are shown through the LEDs and printed output.
 
@@ -98,6 +98,8 @@ The two sub-methodologies run independently so that each can be evaluated on its
 Each program was tested on five indoor staircases, with five upstairs and five downstairs captures per staircase (50 captures per program).
 
 ### Vision Model
+The confusion matrix, mAP50 results, precision, and recall below come from the validation split. The per-staircase confidences come from the live staircase tests.
+
 <table align="center">
   <tr>
     <td align="center">
@@ -130,7 +132,7 @@ Each program was tested on five indoor staircases, with five upstairs and five d
 | 5 | 0.764 | 0.746 |
 
 - Average stair confidence was **72%** upstairs and **61%** downstairs. Handrail confidence was about 36–37% in both directions.
-- Precision stayed between 0.9 and 1.0, and recall settled near 0.75.
+- Validation precision stayed between 0.9 and 1.0, and validation recall settled near 0.75.
 - Handrails are thin and often blend into the background, so handrail recall was weaker than stair recall. On staircase 4 the handrail was suspended off the ground and was not detected.
 - Downstairs frames compress the stairs into the bottom of the image, which likely lowered confidence.
 
